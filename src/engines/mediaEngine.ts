@@ -105,9 +105,21 @@ async function getFFmpeg(onStageChange?: (stage: 'loading' | 'ready') => void): 
   if (!ffmpegLoadingPromise) {
     ffmpegLoadingPromise = (async () => {
       const instance = new FFmpeg();
-      const base = `${window.location.origin}/ffmpeg`;
-      const coreURL = await toBlobURL(`${base}/ffmpeg-core.js`, 'text/javascript');
-      const wasmURL = await toBlobURL(`${base}/ffmpeg-core.wasm`, 'application/wasm');
+      const localBase = `${window.location.origin}/ffmpeg`;
+      const cdnBase = 'https://unpkg.com/@ffmpeg/core@0.12.10/dist/esm';
+
+      let coreURL: string;
+      let wasmURL: string;
+      try {
+        const probe = await fetch(`${localBase}/ffmpeg-core.wasm`, { method: 'HEAD' });
+        if (!probe.ok) throw new Error('Local FFmpeg WASM not found');
+        coreURL = await toBlobURL(`${localBase}/ffmpeg-core.js`, 'text/javascript');
+        wasmURL = await toBlobURL(`${localBase}/ffmpeg-core.wasm`, 'application/wasm');
+      } catch {
+        coreURL = await toBlobURL(`${cdnBase}/ffmpeg-core.js`, 'text/javascript');
+        wasmURL = await toBlobURL(`${cdnBase}/ffmpeg-core.wasm`, 'application/wasm');
+      }
+
       await instance.load({ coreURL, wasmURL });
       ffmpegInstance = instance;
       return instance;

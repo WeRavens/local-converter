@@ -4,6 +4,7 @@ import {
   ImageConversionOptions,
   PdfConversionOptions,
   VideoConversionOptions,
+  WordConversionOptions,
 } from './types';
 
 export interface ToolRoute {
@@ -18,6 +19,7 @@ export interface ToolRoute {
   audioOptions?: Partial<AudioConversionOptions>;
   videoOptions?: Partial<VideoConversionOptions>;
   pdfOptions?: Partial<PdfConversionOptions>;
+  wordOptions?: Partial<WordConversionOptions>;
 }
 
 export const TOOL_ROUTES: ToolRoute[] = [
@@ -116,6 +118,26 @@ export const TOOL_ROUTES: ToolRoute[] = [
     acceptHintId: 'Mode Gabung PDF aktif: masukkan 2+ file PDF untuk digabungkan.',
     acceptHintEn: 'Merge PDF mode active: drop 2+ PDF files to combine them.',
     pdfOptions: { operation: 'merge', targetSizeBytes: null },
+  },
+  {
+    path: '/pdf-to-word',
+    labelId: 'PDF → Word',
+    labelEn: 'PDF → Word',
+    titleId: 'Konversi PDF ke Word (.docx) Lokal | LokalConvert',
+    titleEn: 'Convert PDF to Word (.docx) Locally | LokalConvert',
+    acceptHintId: 'Mode PDF ke Word aktif: ekstrak teks PDF ke dokumen .docx yang bisa diedit.',
+    acceptHintEn: 'PDF to Word mode active: extract PDF text into an editable .docx document.',
+    pdfOptions: { operation: 'to-word', targetSizeBytes: null },
+  },
+  {
+    path: '/word-to-pdf',
+    labelId: 'Word → PDF',
+    labelEn: 'Word → PDF',
+    titleId: 'Konversi Word (.docx) ke PDF Lokal | LokalConvert',
+    titleEn: 'Convert Word (.docx) to PDF Locally | LokalConvert',
+    acceptHintId: 'Mode Word ke PDF aktif: ubah dokumen .docx menjadi PDF rapi tanpa upload.',
+    acceptHintEn: 'Word to PDF mode active: turn .docx documents into clean PDFs locally.',
+    wordOptions: { format: 'pdf', pageSize: 'a4' },
   },
 ];
 

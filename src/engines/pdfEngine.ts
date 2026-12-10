@@ -349,6 +349,104 @@ export async function convertPdfToImages(
   };
 }
 
+interface PdfLineToken {
+  x: number;
+  str: string;
+}
+
+export async function convertPdfToWord(
+  file: File,
+  onProgress?: (progress: number) => void,
+  overrideFilename?: string,
+  signal?: AbortSignal,
+): Promise<ConversionResult> {
+  throwIfAborted(signal);
+  onProgress?.(5);
+
+  const pdfjs = await getPdfJs();
+  const data = new Uint8Array(await file.arrayBuffer());
+  throwIfAborted(signal);
+  const loadingTask = pdfjs.getDocument({ data });
+  const pdf = await loadingTask.promise;
+
+  const { Document, Packer, PageBreak, Paragraph, TextRun } = await import('docx');
+  const paragraphs: InstanceType<typeof Paragraph>[] = [];
+
+  try {
+    for (let pageNum = 1; pageNum <= pdf.numPages; pageNum += 1) {
+      throwIfAborted(signal);
+      const page = await pdf.getPage(pageNum);
+      const textContent = await page.getTextContent();
+
+      const lineGroups: { y: number; tokens: PdfLineToken[] }[] = [];
+      for (const item of textContent.items) {
+        if (!('str' in item) || !item.str) continue;
+        const transform = item.transform as number[];
+        const x = transform?.[4] ?? 0;
+        const y = transform?.[5] ?? 0;
+
+        const existing = lineGroups.find((g) => Math.abs(g.y - y) <= 4);
+        if (existing) {
+          existing.tokens.push({ x, str: item.str });
+        } else {
+          lineGroups.push({ y, tokens: [{ x, str: item.str }] });
+        }
+      }
+
+      lineGroups.sort((a, b) => b.y - a.y);
+
+      for (const group of lineGroups) {
+        group.tokens.sort((a, b) => a.x - b.x);
+        const lineText = group.tokens
+          .map((t) => t.str)
+          .join(' ')
+          .replace(/\s{2,}/g, ' ')
+          .trim();
+        if (lineText) {
+          paragraphs.push(
+            new Paragraph({
+              children: [new TextRun({ text: lineText, size: 22 })],
+              spacing: { after: 100 },
+            }),
+          );
+        }
+      }
+
+      if (pageNum < pdf.numPages) {
+        paragraphs.push(new Paragraph({ children: [new PageBreak()] }));
+      }
+
+      onProgress?.(Math.min(88, Math.round((pageNum / pdf.numPages) * 85)));
+    }
+  } finally {
+    await loadingTask.destroy().catch(() => {});
+  }
+
+  throwIfAborted(signal);
+  if (paragraphs.length === 0) {
+    paragraphs.push(new Paragraph({ children: [new TextRun({ text: '' })] }));
+  }
+
+  const doc = new Document({
+    sections: [{ children: paragraphs }],
+  });
+
+  const rawBlob = await Packer.toBlob(doc);
+  throwIfAborted(signal);
+  const docxBlob = new Blob([rawBlob], {
+    type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  });
+  const filename = overrideFilename || `${getBaseFilename(file.name)}.docx`;
+  onProgress?.(100);
+
+  return {
+    blob: docxBlob,
+    url: URL.createObjectURL(docxBlob),
+    filename,
+    size: docxBlob.size,
+  };
+}
+
 export async function processPdfFile(
   file: File,
   options: PdfConversionOptions,
@@ -359,6 +457,8 @@ export async function processPdfFile(
   switch (options.operation) {
     case 'to-images':
       return convertPdfToImages(file, options.imageFormat, onProgress, overrideFilename, signal);
+    case 'to-word':
+      return convertPdfToWord(file, onProgress, overrideFilename, signal);
     case 'extract-pages':
       return extractPdfPages(file, options.pageRange, onProgress, overrideFilename, signal);
     case 'merge':

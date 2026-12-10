@@ -40,6 +40,7 @@ import {
   DEFAULT_IMAGE_OPTIONS,
   DEFAULT_PDF_OPTIONS,
   DEFAULT_VIDEO_OPTIONS,
+  DEFAULT_WORD_OPTIONS,
   addLocalProcessedBytes,
   deleteCustomPreset,
   getBuiltInPresets,
@@ -64,7 +65,9 @@ import {
   QueueItem,
   RotationDegrees,
   VideoConversionOptions,
+  WordConversionOptions,
 } from './engines/types';
+import { convertWordFile } from './engines/wordEngine';
 import { I18nProvider, useI18n } from './i18n/useI18n';
 import { ThemeProvider } from './i18n/useTheme';
 
@@ -86,6 +89,7 @@ function getCategoryOptionsKey(
   audOpts: AudioConversionOptions,
   vidOpts: VideoConversionOptions,
   pOpts: PdfConversionOptions,
+  wOpts: WordConversionOptions,
   renamePattern: string,
 ): string {
   const rename = renamePattern.trim();
@@ -98,6 +102,8 @@ function getCategoryOptionsKey(
       return JSON.stringify({ vidOpts, rename });
     case 'pdf':
       return JSON.stringify({ pOpts, rename });
+    case 'word':
+      return JSON.stringify({ wOpts, rename });
   }
 }
 
@@ -135,6 +141,10 @@ export function ConverterApp() {
   const [pdfOptions, setPdfOptions] = useState<PdfConversionOptions>(() => ({
     ...DEFAULT_PDF_OPTIONS,
     ...(activeRoute?.pdfOptions ?? {}),
+  }));
+  const [wordOptions, setWordOptions] = useState<WordConversionOptions>(() => ({
+    ...DEFAULT_WORD_OPTIONS,
+    ...(activeRoute?.wordOptions ?? {}),
   }));
   const [batchRenamePattern, setBatchRenamePattern] = useState('');
 
@@ -175,6 +185,7 @@ export function ConverterApp() {
     setAudioOptions({ ...DEFAULT_AUDIO_OPTIONS, ...(route?.audioOptions ?? {}) });
     setVideoOptions({ ...DEFAULT_VIDEO_OPTIONS, ...(route?.videoOptions ?? {}) });
     setPdfOptions({ ...DEFAULT_PDF_OPTIONS, ...(route?.pdfOptions ?? {}) });
+    setWordOptions({ ...DEFAULT_WORD_OPTIONS, ...(route?.wordOptions ?? {}) });
   }, []);
 
   useEffect(() => {
@@ -306,6 +317,7 @@ export function ConverterApp() {
         audioOptions,
         videoOptions,
         pdfOptions,
+        wordOptions,
         batchRenamePattern,
       ),
       audio: getCategoryOptionsKey(
@@ -314,6 +326,7 @@ export function ConverterApp() {
         audioOptions,
         videoOptions,
         pdfOptions,
+        wordOptions,
         batchRenamePattern,
       ),
       video: getCategoryOptionsKey(
@@ -322,6 +335,7 @@ export function ConverterApp() {
         audioOptions,
         videoOptions,
         pdfOptions,
+        wordOptions,
         batchRenamePattern,
       ),
       pdf: getCategoryOptionsKey(
@@ -330,10 +344,20 @@ export function ConverterApp() {
         audioOptions,
         videoOptions,
         pdfOptions,
+        wordOptions,
+        batchRenamePattern,
+      ),
+      word: getCategoryOptionsKey(
+        'word',
+        imageOptions,
+        audioOptions,
+        videoOptions,
+        pdfOptions,
+        wordOptions,
         batchRenamePattern,
       ),
     }),
-    [imageOptions, audioOptions, videoOptions, pdfOptions, batchRenamePattern],
+    [imageOptions, audioOptions, videoOptions, pdfOptions, wordOptions, batchRenamePattern],
   );
 
   const staleItemIds = useMemo(() => {
@@ -396,6 +420,7 @@ export function ConverterApp() {
       audOpts: AudioConversionOptions,
       vidOpts: VideoConversionOptions,
       pOpts: PdfConversionOptions,
+      wOpts: WordConversionOptions,
       renamePattern: string,
       signal: AbortSignal,
     ) => {
@@ -411,6 +436,7 @@ export function ConverterApp() {
         audOpts,
         vidOpts,
         pOpts,
+        wOpts,
         renamePattern,
       );
       const appliedKey =
@@ -478,11 +504,27 @@ export function ConverterApp() {
             outName,
             signal,
           );
+        } else if (item.category === 'word') {
+          const outName = renamePattern.trim()
+            ? applyBatchRenamePattern(item.file.name, renamePattern, indexInBatch, wOpts.format)
+            : undefined;
+          result = await convertWordFile(
+            item.file,
+            wOpts,
+            (pct) => updateItem(item.id, { progress: pct }),
+            outName,
+            signal,
+          );
         } else {
           if (pOpts.operation === 'merge') {
             throw new Error(t('pdfMergeNeedsTwo'));
           }
-          const ext = pOpts.operation === 'to-images' ? pOpts.imageFormat : 'pdf';
+          const ext =
+            pOpts.operation === 'to-images'
+              ? pOpts.imageFormat
+              : pOpts.operation === 'to-word'
+                ? 'docx'
+                : 'pdf';
           const outName = renamePattern.trim()
             ? applyBatchRenamePattern(item.file.name, renamePattern, indexInBatch, ext)
             : undefined;
@@ -546,10 +588,11 @@ export function ConverterApp() {
     const audOpts = { ...audioOptions };
     const vidOpts = { ...videoOptions };
     const pOpts = { ...pdfOptions };
+    const wOpts = { ...wordOptions };
     const renamePattern = batchRenamePattern;
 
-    const imgKey = getCategoryOptionsKey('image', imgOpts, audOpts, vidOpts, pOpts, renamePattern);
-    const pdfKey = getCategoryOptionsKey('pdf', imgOpts, audOpts, vidOpts, pOpts, renamePattern);
+    const imgKey = getCategoryOptionsKey('image', imgOpts, audOpts, vidOpts, pOpts, wOpts, renamePattern);
+    const pdfKey = getCategoryOptionsKey('pdf', imgOpts, audOpts, vidOpts, pOpts, wOpts, renamePattern);
 
     const targets = forceAll
       ? [...queue]
@@ -737,6 +780,7 @@ export function ConverterApp() {
           audOpts,
           vidOpts,
           pOpts,
+          wOpts,
           renamePattern,
           signal,
         );
@@ -785,6 +829,7 @@ export function ConverterApp() {
         audioOptions,
         videoOptions,
         pdfOptions,
+        wordOptions,
         batchRenamePattern,
         controller.signal,
       );
@@ -913,11 +958,14 @@ export function ConverterApp() {
     if (preset.appliesTo === 'pdf' && preset.pdfOptions) {
       setPdfOptions((prev) => ({ ...prev, ...preset.pdfOptions }));
     }
+    if (preset.appliesTo === 'word' && preset.wordOptions) {
+      setWordOptions((prev) => ({ ...prev, ...preset.wordOptions }));
+    }
   };
 
   const handleSaveCustomPreset = (
     name: string,
-    appliesTo: 'image' | 'audio' | 'video' | 'pdf',
+    appliesTo: 'image' | 'audio' | 'video' | 'pdf' | 'word',
   ) => {
     if (appliesTo === 'image') {
       const descParts = [
@@ -965,6 +1013,19 @@ export function ConverterApp() {
           videoOptions: { ...videoOptions },
         }),
       );
+    } else if (appliesTo === 'word') {
+      const descParts = [
+        wordOptions.format.toUpperCase(),
+        wordOptions.format === 'pdf' ? wordOptions.pageSize.toUpperCase() : null,
+      ].filter(Boolean);
+      setCustomPresets(
+        saveCustomPreset({
+          name,
+          description: descParts.join(' • '),
+          appliesTo: 'word',
+          wordOptions: { ...wordOptions },
+        }),
+      );
     } else {
       const descParts = [
         pdfOptions.operation,
@@ -992,6 +1053,7 @@ export function ConverterApp() {
   const hasVideo = Boolean(firstVideoFile);
   const pdfCount = queue.filter((item) => item.category === 'pdf').length;
   const hasPdf = pdfCount > 0;
+  const hasWord = queue.some((item) => item.category === 'word');
   const completedCount = queue.filter((item) => item.status === 'done' && item.result).length;
   const totalDownloadables = completedCount + combinedResults.length;
   const hasLargeMedia = queue.some(
@@ -1103,13 +1165,15 @@ export function ConverterApp() {
               <div className="grid gap-2.5 sm:grid-cols-3 lg:grid-cols-3">
                 {TOOL_ROUTES.map((route) => {
                   const isActive = activeRoute?.path === route.path;
-                  const channelColor = route.pdfOptions
-                    ? 'bg-amber-500'
-                    : route.videoOptions?.format === 'mp3'
-                      ? 'bg-blue-500'
-                      : route.videoOptions
-                        ? 'bg-cyan-500'
-                        : 'bg-[#FF5416]';
+                  const channelColor = route.wordOptions
+                    ? 'bg-indigo-500'
+                    : route.pdfOptions
+                      ? 'bg-amber-500'
+                      : route.videoOptions?.format === 'mp3'
+                        ? 'bg-blue-500'
+                        : route.videoOptions
+                          ? 'bg-cyan-500'
+                          : 'bg-[#FF5416]';
                   const tagText =
                     route.imageOptions?.targetSizeBytes
                       ? `< ${formatBytes(route.imageOptions.targetSizeBytes)}`
@@ -1117,7 +1181,8 @@ export function ConverterApp() {
                         ? `< ${formatBytes(route.videoOptions.targetSizeBytes)}`
                         : route.pdfOptions?.targetSizeBytes
                           ? `< ${formatBytes(route.pdfOptions.targetSizeBytes)}`
-                          : route.imageOptions?.format?.toUpperCase() ||
+                          : route.wordOptions?.format?.toUpperCase() ||
+                            route.imageOptions?.format?.toUpperCase() ||
                             route.videoOptions?.format?.toUpperCase() ||
                             route.pdfOptions?.operation?.toUpperCase() ||
                             'TOOL';
@@ -1227,6 +1292,7 @@ export function ConverterApp() {
                 hasAudio={hasAudio}
                 hasVideo={hasVideo}
                 hasPdf={hasPdf}
+                hasWord={hasWord}
                 pdfCount={pdfCount}
                 firstAudioFile={firstAudioFile}
                 firstVideoFile={firstVideoFile}
@@ -1235,6 +1301,7 @@ export function ConverterApp() {
                 audioOptions={audioOptions}
                 videoOptions={videoOptions}
                 pdfOptions={pdfOptions}
+                wordOptions={wordOptions}
                 batchRenamePattern={batchRenamePattern}
                 builtInPresets={builtInPresets}
                 customPresets={customPresets}
@@ -1242,6 +1309,7 @@ export function ConverterApp() {
                 onChangeAudioOptions={setAudioOptions}
                 onChangeVideoOptions={setVideoOptions}
                 onChangePdfOptions={setPdfOptions}
+                onChangeWordOptions={setWordOptions}
                 onChangeBatchRenamePattern={setBatchRenamePattern}
                 onApplyPreset={handleApplyPreset}
                 onSaveCustomPreset={handleSaveCustomPreset}

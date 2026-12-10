@@ -55,6 +55,12 @@ export function detectFileCategory(file: Pick<File, 'name' | 'type'>): FileCateg
   if (mime === 'application/pdf' || ext === 'pdf') {
     return 'pdf';
   }
+  if (
+    mime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+    ext === 'docx'
+  ) {
+    return 'word';
+  }
   if (mime.startsWith('image/') || IMAGE_EXTENSIONS.has(ext)) {
     return 'image';
   }

@@ -1,6 +1,23 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../../App';
+
+vi.mock('../../engines/imageEngine', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../engines/imageEngine')>();
+  return {
+    ...actual,
+    isAvifEncodingSupported: vi.fn(async () => true),
+  };
+});
+
+async function renderApp() {
+  let utils!: ReturnType<typeof render>;
+  await act(async () => {
+    utils = render(<App />);
+    await Promise.resolve();
+  });
+  return utils;
+}
 
 describe('App integration UI', () => {
   beforeEach(() => {
@@ -18,8 +35,8 @@ describe('App integration UI', () => {
     }
   });
 
-  it('toggles language EN/ID and switches Light/Dark theme', () => {
-    render(<App />);
+  it('toggles language EN/ID and switches Light/Dark theme', async () => {
+    await renderApp();
 
     expect(screen.getByText(/Konversi & Kompres File/i)).toBeInTheDocument();
 
@@ -34,8 +51,8 @@ describe('App integration UI', () => {
     expect(document.documentElement.classList.contains('dark')).toBe(true);
   });
 
-  it('activates tool deep-link route when clicking a shortcut pill', () => {
-    render(<App />);
+  it('activates tool deep-link route when clicking a shortcut pill', async () => {
+    await renderApp();
 
     const shortcut = screen.getByRole('button', { name: /HEIC → JPG/i });
     fireEvent.click(shortcut);
@@ -44,41 +61,46 @@ describe('App integration UI', () => {
     expect(screen.getByText(/Mode HEIC aktif/i)).toBeInTheDocument();
   });
 
-  it('renders separate Audio, Video, and PDF settings when mixed files are queued', () => {
-    const { container } = render(<App />);
+  it('renders separate Audio, Video, PDF, and Word settings when mixed files are queued', async () => {
+    const { container } = await renderApp();
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
 
     const audio = new File(['abc'], 'voice.wav', { type: 'audio/wav' });
     const video = new File(['def'], 'clip.mp4', { type: 'video/mp4' });
     const pdf = new File(['%PDF-1.4'], 'cv.pdf', { type: 'application/pdf' });
+    const word = new File(['docx'], 'surat.docx', {
+      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    });
 
-    fireEvent.change(fileInput, { target: { files: [audio, video, pdf] } });
+    fireEvent.change(fileInput, { target: { files: [audio, video, pdf, word] } });
 
     fireEvent.click(screen.getByRole('button', { name: /Pengaturan Manual/i }));
 
     expect(screen.getByText('Pengaturan Audio')).toBeInTheDocument();
     expect(screen.getByText('Pengaturan Video & GIF')).toBeInTheDocument();
     expect(screen.getByText('Pengaturan PDF')).toBeInTheDocument();
+    expect(screen.getByText('Pengaturan Word (.docx)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /PDF → Word/i })).toBeInTheDocument();
   });
 
-  it('shows a dismissible alert when unsupported files are dropped', () => {
-    const { container } = render(<App />);
+  it('shows a dismissible alert when unsupported files are dropped', async () => {
+    const { container } = await renderApp();
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
 
-    const unsupported = new File(['hello'], 'notes.docx', {
-      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    const unsupported = new File(['hello'], 'archive.rar', {
+      type: 'application/x-rar-compressed',
     });
     fireEvent.change(fileInput, { target: { files: [unsupported] } });
 
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent(/notes\.docx/i);
+    expect(alert).toHaveTextContent(/archive\.rar/i);
 
     fireEvent.click(screen.getByRole('button', { name: 'Tutup' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('resets route options cleanly when switching routes or returning home', () => {
-    const { container } = render(<App />);
+  it('resets route options cleanly when switching routes or returning home', async () => {
+    const { container } = await renderApp();
 
     fireEvent.click(screen.getByRole('button', { name: /Kompres < 500 KB/i }));
     expect(window.location.pathname).toBe('/kompres-foto-500kb');
@@ -96,8 +118,8 @@ describe('App integration UI', () => {
     expect(targetCheckbox.checked).toBe(false);
   });
 
-  it('supports Escape key and dialog aria attributes on PrivacyNoticeModal', () => {
-    render(<App />);
+  it('supports Escape key and dialog aria attributes on PrivacyNoticeModal', async () => {
+    await renderApp();
     fireEvent.click(screen.getByRole('button', { name: /Cara Kerja & Privasi/i }));
 
     const dialog = screen.getByRole('dialog');
@@ -107,7 +129,7 @@ describe('App integration UI', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('respects prefers-color-scheme light when no theme is saved in localStorage', () => {
+  it('respects prefers-color-scheme light when no theme is saved in localStorage', async () => {
     const originalMatchMedia = window.matchMedia;
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({
       matches: query === '(prefers-color-scheme: light)',
@@ -121,15 +143,15 @@ describe('App integration UI', () => {
     }));
 
     try {
-      render(<App />);
+      await renderApp();
       expect(document.documentElement.classList.contains('dark')).toBe(false);
     } finally {
       window.matchMedia = originalMatchMedia;
     }
   });
 
-  it('shows audio trim inputs and invalid trim range warning', () => {
-    const { container } = render(<App />);
+  it('shows audio trim inputs and invalid trim range warning', async () => {
+    const { container } = await renderApp();
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
     const audio = new File(['abc'], 'voice.wav', { type: 'audio/wav' });
     fireEvent.change(fileInput, { target: { files: [audio] } });
@@ -147,8 +169,8 @@ describe('App integration UI', () => {
     ).toBeInTheDocument();
   });
 
-  it('cycles per-image quick rotation only on the targeted image card', () => {
-    const { container } = render(<App />);
+  it('cycles per-image quick rotation only on the targeted image card', async () => {
+    const { container } = await renderApp();
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
     const img1 = new File(['a'], 'first.png', { type: 'image/png' });
     const img2 = new File(['b'], 'second.png', { type: 'image/png' });
@@ -165,8 +187,8 @@ describe('App integration UI', () => {
     expect(rotateButtons[0]).toHaveTextContent('180°');
   });
 
-  it('toggles between List and Grid views in the queue stage', () => {
-    const { container } = render(<App />);
+  it('toggles between List and Grid views in the queue stage', async () => {
+    const { container } = await renderApp();
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
     const img = new File(['a'], 'photo.png', { type: 'image/png' });
     fireEvent.change(fileInput, { target: { files: [img] } });
@@ -182,8 +204,8 @@ describe('App integration UI', () => {
     expect(card.parentElement?.className).toContain('space-y-2.5');
   });
 
-  it('reorders queue cards via HTML5 drag-and-drop', () => {
-    const { container } = render(<App />);
+  it('reorders queue cards via HTML5 drag-and-drop', async () => {
+    const { container } = await renderApp();
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
     const f1 = new File(['a'], 'alpha.pdf', { type: 'application/pdf' });
     const f2 = new File(['b'], 'beta.pdf', { type: 'application/pdf' });
@@ -201,15 +223,17 @@ describe('App integration UI', () => {
     expect(screen.getByTestId('queue-item-1')).toHaveTextContent('alpha.pdf');
   });
 
-  it('triggers conversion when pressing Ctrl+Enter shortcut', () => {
-    const { container } = render(<App />);
+  it('triggers conversion when pressing Ctrl+Enter shortcut', async () => {
+    const { container } = await renderApp();
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
     const pdf = new File(['%PDF-1.4'], 'doc.pdf', { type: 'application/pdf' });
     fireEvent.change(fileInput, { target: { files: [pdf] } });
 
-    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+      await Promise.resolve();
+    });
 
-    // During or immediately after dispatch, status shifts from Ready to Processing or Done/Error
     const card = screen.getByTestId('queue-item-0');
     expect(card.textContent).not.toBe('');
   });

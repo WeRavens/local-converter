@@ -1,15 +1,22 @@
-export type FileCategory = 'image' | 'audio' | 'video' | 'pdf';
+export type FileCategory = 'image' | 'audio' | 'video' | 'pdf' | 'word';
 
 export type ImageOutputFormat = 'webp' | 'jpg' | 'png' | 'avif' | 'pdf';
 export type AudioOutputFormat = 'mp3' | 'm4a' | 'wav' | 'ogg';
 export type VideoOutputFormat = 'mp4' | 'webm' | 'gif' | AudioOutputFormat;
-export type OutputFormat = ImageOutputFormat | VideoOutputFormat | 'zip';
+export type WordOutputFormat = 'pdf' | 'txt';
+export type OutputFormat = ImageOutputFormat | VideoOutputFormat | WordOutputFormat | 'docx' | 'zip';
 
 export type CropAspectRatio = 'original' | '1:1' | '4:5' | '16:9' | '3:4';
 export type CropAnchor = 'center' | 'top' | 'bottom';
 export type RotationDegrees = 0 | 90 | 180 | 270;
 export type VideoResolution = 'original' | '1080p' | '720p' | '480p';
-export type PdfOperation = 'compress' | 'merge' | 'to-images' | 'extract-pages';
+export type PdfOperation = 'compress' | 'merge' | 'to-images' | 'extract-pages' | 'to-word';
+export type WordPageSize = 'a4' | 'letter';
+
+export interface WordConversionOptions {
+  format: WordOutputFormat;
+  pageSize: WordPageSize;
+}
 
 export type QueueStatus =
   | 'pending'
@@ -99,9 +106,10 @@ export interface ConversionPreset {
   name: string;
   description: string;
   isBuiltIn: boolean;
-  appliesTo: 'image' | 'audio' | 'video' | 'pdf';
+  appliesTo: 'image' | 'audio' | 'video' | 'pdf' | 'word';
   imageOptions?: Partial<ImageConversionOptions>;
   audioOptions?: Partial<AudioConversionOptions>;
   videoOptions?: Partial<VideoConversionOptions>;
   pdfOptions?: Partial<PdfConversionOptions>;
+  wordOptions?: Partial<WordConversionOptions>;
 }

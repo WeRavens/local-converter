@@ -361,6 +361,8 @@ export function FileQueueList({
                     <FileAudio className="h-5 w-5 text-blue-500" />
                   ) : item.category === 'pdf' ? (
                     <FileText className="h-5 w-5 text-amber-500" />
+                  ) : item.category === 'word' ? (
+                    <FileText className="h-5 w-5 text-indigo-500" />
                   ) : (
                     <FileImage className="h-5 w-5 text-[#FF5416]" />
                   )}

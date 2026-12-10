@@ -26,6 +26,9 @@ import {
   VideoConversionOptions,
   VideoOutputFormat,
   VideoResolution,
+  WordConversionOptions,
+  WordOutputFormat,
+  WordPageSize,
 } from '../engines/types';
 import { useI18n } from '../i18n/useI18n';
 import { MediaTrimControl } from './MediaTrimControl';
@@ -36,6 +39,7 @@ interface ConversionWorkspaceProps {
   hasAudio: boolean;
   hasVideo: boolean;
   hasPdf: boolean;
+  hasWord: boolean;
   pdfCount: number;
   firstAudioFile?: File;
   firstVideoFile?: File;
@@ -44,6 +48,7 @@ interface ConversionWorkspaceProps {
   audioOptions: AudioConversionOptions;
   videoOptions: VideoConversionOptions;
   pdfOptions: PdfConversionOptions;
+  wordOptions: WordConversionOptions;
   batchRenamePattern: string;
   builtInPresets: ConversionPreset[];
   customPresets: ConversionPreset[];
@@ -51,9 +56,10 @@ interface ConversionWorkspaceProps {
   onChangeAudioOptions: (next: AudioConversionOptions) => void;
   onChangeVideoOptions: (next: VideoConversionOptions) => void;
   onChangePdfOptions: (next: PdfConversionOptions) => void;
+  onChangeWordOptions: (next: WordConversionOptions) => void;
   onChangeBatchRenamePattern: (next: string) => void;
   onApplyPreset: (preset: ConversionPreset) => void;
-  onSaveCustomPreset: (name: string, appliesTo: 'image' | 'audio' | 'video' | 'pdf') => void;
+  onSaveCustomPreset: (name: string, appliesTo: 'image' | 'audio' | 'video' | 'pdf' | 'word') => void;
   onDeleteCustomPreset: (id: string) => void;
 }
 
@@ -232,6 +238,7 @@ export function ConversionWorkspace({
   hasAudio,
   hasVideo,
   hasPdf,
+  hasWord,
   pdfCount,
   firstAudioFile,
   firstVideoFile,
@@ -240,6 +247,7 @@ export function ConversionWorkspace({
   audioOptions,
   videoOptions,
   pdfOptions,
+  wordOptions,
   batchRenamePattern,
   builtInPresets,
   customPresets,
@@ -247,6 +255,7 @@ export function ConversionWorkspace({
   onChangeAudioOptions,
   onChangeVideoOptions,
   onChangePdfOptions,
+  onChangeWordOptions,
   onChangeBatchRenamePattern,
   onApplyPreset,
   onSaveCustomPreset,
@@ -256,7 +265,9 @@ export function ConversionWorkspace({
   const [activeTab, setActiveTab] = useState<'presets' | 'manual'>(
     preferManualTab ? 'manual' : 'presets',
   );
-  const [savingScope, setSavingScope] = useState<'image' | 'audio' | 'video' | 'pdf' | null>(null);
+  const [savingScope, setSavingScope] = useState<
+    'image' | 'audio' | 'video' | 'pdf' | 'word' | null
+  >(null);
   const [presetNameInput, setPresetNameInput] = useState('');
 
   useEffect(() => {
@@ -269,7 +280,8 @@ export function ConversionWorkspace({
     (scope === 'image' && hasImages) ||
     (scope === 'audio' && hasAudio) ||
     (scope === 'video' && hasVideo) ||
-    (scope === 'pdf' && hasPdf);
+    (scope === 'pdf' && hasPdf) ||
+    (scope === 'word' && hasWord);
 
   const filteredBuiltIn = builtInPresets.filter((p) => matchesScope(p.appliesTo));
   const filteredCustom = customPresets.filter((p) => matchesScope(p.appliesTo));
@@ -290,7 +302,7 @@ export function ConversionWorkspace({
     onChangeBatchRenamePattern(next);
   };
 
-  const renderSavePresetRow = (scope: 'image' | 'audio' | 'video' | 'pdf') =>
+  const renderSavePresetRow = (scope: 'image' | 'audio' | 'video' | 'pdf' | 'word') =>
     savingScope === scope ? (
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#FF5416]/40 bg-[#FF5416]/5 p-2.5">
         <input
@@ -409,6 +421,7 @@ export function ConversionWorkspace({
                   preset.audioOptions?.format ||
                   preset.videoOptions?.format ||
                   preset.pdfOptions?.operation ||
+                  preset.wordOptions?.format ||
                   preset.appliesTo;
 
                 return (
@@ -985,6 +998,7 @@ export function ConversionWorkspace({
                       ['compress', t('pdfOpCompress')],
                       ['merge', t('pdfOpMerge')],
                       ['to-images', t('pdfOpToImages')],
+                      ['to-word', t('pdfOpToWord')],
                       ['extract-pages', t('pdfOpExtract')],
                     ] as [PdfOperation, string][]
                   ).map(([op, label]) => (
@@ -1067,6 +1081,77 @@ export function ConversionWorkspace({
                   </p>
                 </div>
               )}
+            </div>
+          )}
+
+          {hasWord && (
+            <div className="tactile-well space-y-3.5 rounded-xl border-l-4 !border-l-indigo-500 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-indigo-500" />
+                  <h3 className="text-xs font-extrabold uppercase tracking-wide text-[#141413] dark:text-[#F3F2EE]">
+                    {t('wordSettingsTitle')}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSavingScope('word')}
+                  className="tactile-key inline-flex items-center gap-1 rounded-lg bg-[var(--studio-surface)] px-2 py-1 text-[11px] font-semibold text-[#141413] dark:text-[#F3F2EE]"
+                >
+                  <BookmarkPlus className="h-3 w-3 text-indigo-500" />
+                  {t('savePresetBtn')}
+                </button>
+              </div>
+
+              {renderSavePresetRow('word')}
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-[var(--studio-muted)]">
+                    {t('outputFormat')}
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(['pdf', 'txt'] as WordOutputFormat[]).map((fmt) => (
+                      <button
+                        key={fmt}
+                        type="button"
+                        onClick={() => onChangeWordOptions({ ...wordOptions, format: fmt })}
+                        className={`tactile-key rounded-lg py-1.5 font-mono text-xs font-bold uppercase ${
+                          wordOptions.format === fmt
+                            ? '!border-indigo-600 bg-indigo-600 text-white'
+                            : 'bg-[var(--studio-surface)] text-[#141413] dark:text-[#F3F2EE]'
+                        }`}
+                      >
+                        {fmt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {wordOptions.format === 'pdf' && (
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-[var(--studio-muted)]">
+                      {t('wordPageSizeLabel')}
+                    </label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {(['a4', 'letter'] as WordPageSize[]).map((sz) => (
+                        <button
+                          key={sz}
+                          type="button"
+                          onClick={() => onChangeWordOptions({ ...wordOptions, pageSize: sz })}
+                          className={`tactile-key rounded-lg py-1.5 font-mono text-xs font-bold uppercase ${
+                            wordOptions.pageSize === sz
+                              ? '!border-indigo-600 bg-indigo-600 text-white'
+                              : 'bg-[var(--studio-surface)] text-[#141413] dark:text-[#F3F2EE]'
+                          }`}
+                        >
+                          {sz}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>

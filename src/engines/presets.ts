@@ -5,6 +5,7 @@ import {
   ImageConversionOptions,
   PdfConversionOptions,
   VideoConversionOptions,
+  WordConversionOptions,
 } from './types';
 
 const CUSTOM_PRESETS_KEY = 'lokalconvert:custom-presets-v2';
@@ -45,6 +46,11 @@ export const DEFAULT_PDF_OPTIONS: PdfConversionOptions = {
   imageFormat: 'jpg',
   targetSizeBytes: null,
   pageRange: '',
+};
+
+export const DEFAULT_WORD_OPTIONS: WordConversionOptions = {
+  format: 'pdf',
+  pageSize: 'a4',
 };
 
 export function getBuiltInPresets(lang: Language): ConversionPreset[] {
@@ -203,6 +209,27 @@ export function getBuiltInPresets(lang: Language): ConversionPreset[] {
       pdfOptions: {
         operation: 'to-images',
         imageFormat: 'jpg',
+      },
+    },
+    {
+      id: 'builtin-pdf-word',
+      name: dict.presetPdfToWordName,
+      description: dict.presetPdfToWordDesc,
+      isBuiltIn: true,
+      appliesTo: 'pdf',
+      pdfOptions: {
+        operation: 'to-word',
+      },
+    },
+    {
+      id: 'builtin-word-pdf',
+      name: dict.presetWordToPdfName,
+      description: dict.presetWordToPdfDesc,
+      isBuiltIn: true,
+      appliesTo: 'word',
+      wordOptions: {
+        format: 'pdf',
+        pageSize: 'a4',
       },
     },
   ];

@@ -8,7 +8,7 @@ interface DropZoneProps {
 }
 
 const ACCEPTED_TYPES =
-  'image/*,video/*,audio/*,application/pdf,.jpg,.jpeg,.png,.webp,.avif,.svg,.gif,.bmp,.heic,.heif,.pdf,.mp4,.mov,.webm,.mkv,.avi,.mp3,.wav,.m4a,.ogg,.flac,.aac';
+  'image/*,video/*,audio/*,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.jpg,.jpeg,.png,.webp,.avif,.svg,.gif,.bmp,.heic,.heif,.pdf,.docx,.mp4,.mov,.webm,.mkv,.avi,.mp3,.wav,.m4a,.ogg,.flac,.aac';
 
 export function DropZone({ compact = false, onFilesAdded }: DropZoneProps) {
   const { t } = useI18n();

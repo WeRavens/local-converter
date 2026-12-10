@@ -48,7 +48,7 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/ffmpeg\//, /^\/pdf\//, /^\/avif\//],
         runtimeCaching: [
           {
-            urlPattern: /\/ffmpeg\/.*/,
+            urlPattern: /(?:\/ffmpeg\/.*|^https:\/\/unpkg\.com\/@ffmpeg\/core.*)/,
             handler: 'CacheFirst',
             options: {
               cacheName: 'ffmpeg-core-cache',
